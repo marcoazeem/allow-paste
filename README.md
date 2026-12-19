@@ -15,13 +15,17 @@ After changing the code, click the reload icon on the extension and refresh the 
 
 ## How it works
 
-`content.js` runs at `document_start` on every page and registers capture-phase listeners on `window`, so it fires before the site's own scripts:
+The extension listens during capture at `document_start`. In writable text controls and editable HTML, it stops page handlers from cancelling paste shortcuts, text pastes, paste-related `beforeinput` events and text drops. The browser handles insertion, selection, undo and input events.
 
-- `paste`, Cmd/Ctrl+V, Shift+Insert and paste `beforeinput` events (plus text drops into fields; file drags are left alone) are hidden from the page's handlers with `stopImmediatePropagation()`, so the site cannot cancel them.
-- On `paste`, the extension reads the clipboard text from the event and inserts it itself (`execCommand("insertText")`, falling back to `setRangeText` plus `input`/`change` events), so frameworks such as React notice the change.
-- Pictures and files (a screenshot, "Copy Image", a file copied in Finder) are not intercepted, so the page's own paste and drop handlers still receive them. Text copied from Excel or Word, which also puts a bitmap on the clipboard, is still treated as text.
+Image and file transfers go to the page even when they include text and HTML. This includes some Excel and Word selections with bitmap previews. If a site blocks those, try copying through a plain-text editor.
+
+## Tests
+
+Run `node --test` to check event handling with simulated browser events.
 
 ## Changelog
+
+- **1.0.2** Scoped interception to writable fields, preserved mixed file transfers and switched to native insertion.
 
 - **1.0.1 - Fixed:** pasting copied pictures/files into text fields works again; the extension now only intercepts text pastes and leaves image pastes to the page. It also no longer removes inline `onpaste`/`ondrop` handlers, which broke image paste and file drops on sites that use them.
 - **Fixed:** the extension no longer breaks drag and drop of files into the browser or upload zones.
@@ -31,7 +35,7 @@ After changing the code, click the reload icon on the extension and refresh the 
 - Sites that clear the field after pasting (for example with an `input` handler) can still win.
 - Custom widgets that aren't real `input`, `textarea` or `contenteditable` elements may not work.
 - It runs on all sites. Scope it by editing `matches` in `manifest.json`.
-- Only plain text is pasted.
+- Rich-text editors may retain formatting. Use Ctrl/Cmd+Shift+V for plain text where supported.
 
 ## Files
 
