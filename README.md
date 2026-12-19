@@ -19,10 +19,11 @@ After changing the code, click the reload icon on the extension and refresh the 
 
 - `paste`, Cmd/Ctrl+V, Shift+Insert and paste `beforeinput` events (plus text drops into fields; file drags are left alone) are hidden from the page's handlers with `stopImmediatePropagation()`, so the site cannot cancel them.
 - On `paste`, the extension reads the clipboard text from the event and inserts it itself (`execCommand("insertText")`, falling back to `setRangeText` plus `input`/`change` events), so frameworks such as React notice the change.
-- Inline `onpaste`, `ondrop` and `onbeforepaste` attributes are removed as a backup.
+- Pictures and files (a screenshot, "Copy Image", a file copied in Finder) are not intercepted, so the page's own paste and drop handlers still receive them. Text copied from Excel or Word, which also puts a bitmap on the clipboard, is still treated as text.
 
 ## Changelog
 
+- **1.0.1 - Fixed:** pasting copied pictures/files into text fields works again; the extension now only intercepts text pastes and leaves image pastes to the page. It also no longer removes inline `onpaste`/`ondrop` handlers, which broke image paste and file drops on sites that use them.
 - **Fixed:** the extension no longer breaks drag and drop of files into the browser or upload zones.
 
 ## Limitations

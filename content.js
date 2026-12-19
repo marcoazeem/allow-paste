@@ -1,7 +1,8 @@
 // Runs at document_start so our capture-phase listeners on window fire before
 // any listener the page registers. stopImmediatePropagation() hides the event
-// from the site's handlers, so they can't call preventDefault(); we never call
-// it either, so the browser performs its normal paste.
+// from the site's handlers (including inline onpaste="return false"), so they
+// can't cancel it. Text pastes are then inserted by us; pictures and files are
+// left alone so the page's own handlers still receive them.
 
 const isPasteShortcut = (e) =>
   (e.ctrlKey || e.metaKey) && !e.altKey && e.key && e.key.toLowerCase() === "v";
@@ -48,10 +49,33 @@ function insertText(el, text) {
   el.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+function hasFiles(dt) {
+  if (!dt) return false;
+  if (dt.files && dt.files.length > 0) return true;
+  if (dt.items) {
+    for (const item of dt.items) if (item.kind === "file") return true;
+  }
+  return Array.from(dt.types || []).includes("Files");
+}
+
+// True when the clipboard holds a picture/file the page should handle itself:
+// - files with no plain text: a screenshot or "Copy Image";
+// - files plus plain text but no HTML: a file copied in Finder (the text is
+//   only its name).
+// Files plus plain text plus HTML is a text copy from Excel/Word, which add a
+// bitmap of the selection next to the text. That still counts as a text paste.
+function isPicturePaste(dt) {
+  if (!hasFiles(dt)) return false;
+  const text = dt.getData("text/plain");
+  const hasHtml = Array.from(dt.types || []).includes("text/html");
+  return !(text && text.trim() && hasHtml);
+}
+
 // Paste: hide from the site, then insert the clipboard text ourselves.
 window.addEventListener(
   "paste",
   (e) => {
+    if (isPicturePaste(e.clipboardData)) return;
     allow(e);
     const el = e.target;
     const editable =
@@ -83,27 +107,9 @@ for (const type of ["keydown", "keypress", "keyup"]) {
 window.addEventListener(
   "beforeinput",
   (e) => {
-    if (e.inputType === "insertFromPaste") allow(e);
+    if (e.inputType === "insertFromPaste" && !isPicturePaste(e.dataTransfer)) {
+      allow(e);
+    }
   },
   true
 );
-
-// Remove inline handlers like <input onpaste="return false"> as a backup.
-function clean(root) {
-  const els = root.querySelectorAll
-    ? root.querySelectorAll("[onpaste],[ondrop],[onbeforepaste]")
-    : [];
-  for (const el of els) {
-    el.removeAttribute("onpaste");
-    el.removeAttribute("ondrop");
-    el.removeAttribute("onbeforepaste");
-  }
-}
-
-new MutationObserver((muts) => {
-  for (const m of muts) {
-    for (const n of m.addedNodes) if (n.nodeType === 1) clean(n);
-  }
-}).observe(document, { childList: true, subtree: true });
-
-document.addEventListener("DOMContentLoaded", () => clean(document));

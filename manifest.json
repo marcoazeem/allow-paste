@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Allow Paste",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Re-enables pasting into text fields that block it.",
   "content_scripts": [
     {
